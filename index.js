@@ -1,3 +1,4 @@
+import { watch } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
@@ -663,7 +664,54 @@ export function apply(ctx) {
       ctx.logger?.warn?.(`[dsh-magpie] auto model sync after engine start failed: ${String(error?.message ?? error)}`)
     }
   }
+  const MAGPIE_CONFIG_DIR = join(DATA_DIR, 'magpie', 'config', 'magpie')
+  const CONFIG_SYNC_DEBOUNCE_MS = 800
+  let configWatcher = null
+  let configSyncTimer = null
+
+  function stopConfigWatcher() {
+    if (configSyncTimer) { clearTimeout(configSyncTimer); configSyncTimer = null }
+    if (configWatcher) {
+      try { configWatcher.close() } catch {}
+      configWatcher = null
+    }
+  }
+
+  function scheduleConfigSync() {
+    if (disposed) return
+    if (configSyncTimer) clearTimeout(configSyncTimer)
+    configSyncTimer = setTimeout(() => {
+      configSyncTimer = null
+      if (disposed || engine.status().state !== 'ready') return
+      void performSync().then((result) => {
+        ctx.logger?.info?.(`[dsh-magpie] auto-synced ${result.usable} models after Magpie config change (added ${result.added}, updated ${result.updated})`)
+      }).catch((error) => {
+        if (!disposed) {
+          ctx.logger?.warn?.(`[dsh-magpie] auto model sync after config change failed: ${String(error?.message ?? error)}`)
+        }
+      })
+    }, CONFIG_SYNC_DEBOUNCE_MS)
+  }
+
+  function ensureConfigWatcher() {
+    if (disposed || configWatcher) return
+    try {
+      const watcher = watch(MAGPIE_CONFIG_DIR, (_eventType, filename) => {
+        if (disposed) return
+        if (filename && !/^(providers|served)\.json/i.test(String(filename))) return
+        scheduleConfigSync()
+      })
+      watcher.on('error', () => {
+        if (configWatcher === watcher) stopConfigWatcher()
+      })
+      configWatcher = watcher
+    } catch {
+      // Config directory absent or watcher unsupported — manual sync still works.
+    }
+  }
+
   function requestSync() {
+    ensureConfigWatcher()
     trackSync(syncIfEngineChanged())
   }
 
@@ -769,6 +817,7 @@ export function apply(ctx) {
       let lastRmError = null
       bumpEpoch()
       invalidateDuplicateCache()
+      stopConfigWatcher()
       try {
         try { await engine.stop() } catch { }
         for (let attempt = 0; attempt < 10; attempt++) {
@@ -897,10 +946,12 @@ export function apply(ctx) {
             sendJson(res, 200, { ok: true, state: s.state, guiUrl: `${UI_MOUNT}/`, error: s.error })
           } else if (action === 'stop') {
             bumpEpoch()
+            stopConfigWatcher()
             const s = await engine.stop()
             sendJson(res, 200, { ok: true, state: s.state })
           } else {
             const epoch = bumpEpoch()
+            stopConfigWatcher()
             await engine.stop()
             if (epochChanged(epoch)) throw new Error('engine changed during reset; retry')
             const { rm } = await import('node:fs/promises')
@@ -932,6 +983,7 @@ export function apply(ctx) {
         ctx.logger?.warn?.(`[dsh-magpie] automatic engine start ended in state=${s.state}: ${s.error ?? ''}`)
         return
       }
+      ensureConfigWatcher()
       ctx.logger?.info?.(`[dsh-magpie] engine started at ${s.gatewayUrl}; model sync pending on the next request`)
     } catch (error) {
       if (!disposed) ctx.logger?.warn?.(`[dsh-magpie] automatic engine start failed: ${String(error?.message ?? error)}`)
@@ -942,6 +994,7 @@ export function apply(ctx) {
 
   return async () => {
     disposed = true
+    stopConfigWatcher()
     for (const disposer of disposers) disposer()
     if (!removeStarted && !purgeTimer) disposeUninstallEvents()
     invalidateDuplicateCache()
