@@ -325,37 +325,13 @@ export function apply(ctx) {
     }
   }
 
-  let connectionAdmit = null
-  try {
-    ctx.inject(['connection.authentication'], (providerCtx) => {
-      const connection = providerCtx?.connection
-      if (connection && typeof connection.admit === 'function') {
-        connectionAdmit = (req) => {
-          const verdict = connection.admit(req)
-          return verdict !== null && typeof verdict === 'object' && !('rejection' in verdict)
-        }
-      }
-      return () => { connectionAdmit = null }
-    })
-  } catch {}
+  const admittedRequests = new WeakSet()
 
   function admit(req, res) {
     const host = String(req.headers.host ?? '')
-    if (!isLoopbackHost(host)) {
-      let ok = false
-      try {
-        if (connectionAdmit) {
-          ok = connectionAdmit(req)
-        } else {
-          const admission = ctx.get?.('connection')?.admit?.(req)
-          ok = Boolean(admission) && !('rejection' in admission) && Boolean(admission.peer)
-        }
-      } catch { ok = false }
-      if (!ok) {
-        try { diag(`admit: rejected non-loopback host=${host}`) } catch {}
-        sendJson(res, 403, { ok: false, error: 'forbidden' })
-        return false
-      }
+    if (!isLoopbackHost(host) && !admittedRequests.has(req)) {
+      sendJson(res, 403, { ok: false, error: 'forbidden' })
+      return false
     }
     const site = req.headers['sec-fetch-site']
     if (site && site !== 'same-origin' && site !== 'none') {
@@ -424,8 +400,18 @@ export function apply(ctx) {
   }
 
   function registerRoute(route) {
+    const orig = route.handler
+    const wrapped = typeof orig === 'function'
+      ? {
+          ...route,
+          handler: (req, res, peer) => {
+            if (peer) admittedRequests.add(req)
+            return orig(req, res, peer)
+          },
+        }
+      : route
     try {
-      disposers.push(ctx.webServer.register(route))
+      disposers.push(ctx.webServer.register(wrapped))
     } catch (error) {
       const message = String(error?.message ?? error)
       if (!message.includes('duplicate')) throw error
