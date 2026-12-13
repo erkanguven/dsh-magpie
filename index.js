@@ -481,7 +481,16 @@ export function apply(ctx) {
       if (changed) updated++
       byId.set(model.id, merged)
     }
-    return { models: [...byId.values()], added, updated }
+    let removed = 0
+    if (mappedIds.size > 0) {
+      for (const id of [...byId.keys()]) {
+        if (!mappedIds.has(id)) {
+          byId.delete(id)
+          removed++
+        }
+      }
+    }
+    return { models: [...byId.values()], added, updated, removed }
   }
 
   function buildProviderPatch(current, base, models, hasGatewayModels) {
