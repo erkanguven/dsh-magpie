@@ -113,7 +113,7 @@ function targetKey() {
 
 function assetName() {
   const { platform, arch } = targetKey()
-  if (platform === 'darwin') return `magpie-cli-darwin-${arch}`
+  if (platform === 'darwin' || platform === 'linux') return `magpie-cli-${platform}-${arch}`
   return `magpie-${platform}-${arch}${platform === 'windows' ? '.exe' : ''}`
 }
 

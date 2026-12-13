@@ -328,8 +328,14 @@ export function apply(ctx) {
   function admit(req, res) {
     const host = String(req.headers.host ?? '')
     if (!isLoopbackHost(host)) {
-      sendJson(res, 403, { ok: false, error: 'forbidden' })
-      return false
+      let admission
+      try { admission = ctx.get('connection')?.admit?.(req) } catch { admission = undefined }
+      const admitted = Boolean(admission) && !('rejection' in admission) && Boolean(admission.peer)
+      if (!admitted) {
+        try { diag(`admit: rejected non-loopback host=${host}`) } catch {}
+        sendJson(res, 403, { ok: false, error: 'forbidden' })
+        return false
+      }
     }
     const site = req.headers['sec-fetch-site']
     if (site && site !== 'same-origin' && site !== 'none') {
