@@ -325,13 +325,33 @@ export function apply(ctx) {
     }
   }
 
+  let connectionAdmit = null
+  try {
+    ctx.inject(['connection.authentication'], (providerCtx) => {
+      const connection = providerCtx?.connection
+      if (connection && typeof connection.admit === 'function') {
+        connectionAdmit = (req) => {
+          const verdict = connection.admit(req)
+          return verdict !== null && typeof verdict === 'object' && !('rejection' in verdict)
+        }
+      }
+      return () => { connectionAdmit = null }
+    })
+  } catch {}
+
   function admit(req, res) {
     const host = String(req.headers.host ?? '')
     if (!isLoopbackHost(host)) {
-      let admission
-      try { admission = ctx.get('connection')?.admit?.(req) } catch { admission = undefined }
-      const admitted = Boolean(admission) && !('rejection' in admission) && Boolean(admission.peer)
-      if (!admitted) {
+      let ok = false
+      try {
+        if (connectionAdmit) {
+          ok = connectionAdmit(req)
+        } else {
+          const admission = ctx.get?.('connection')?.admit?.(req)
+          ok = Boolean(admission) && !('rejection' in admission) && Boolean(admission.peer)
+        }
+      } catch { ok = false }
+      if (!ok) {
         try { diag(`admit: rejected non-loopback host=${host}`) } catch {}
         sendJson(res, 403, { ok: false, error: 'forbidden' })
         return false
