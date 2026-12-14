@@ -443,7 +443,7 @@ export function apply(ctx) {
   }
   function trackSync(promise) {
     pendingSyncs.add(promise)
-    promise.finally(() => pendingSyncs.delete(promise))
+    promise.finally(() => pendingSyncs.delete(promise)).catch(() => {})
     return promise
   }
 
@@ -642,8 +642,12 @@ export function apply(ctx) {
     try {
       const result = await promise
       if (currentSyncToken() === token) {
-        autoSyncedToken = token
-        emptySyncUntilByToken.delete(token)
+        if (result.usable > 0) {
+          autoSyncedToken = token
+          emptySyncUntilByToken.delete(token)
+        } else {
+          emptySyncUntilByToken.set(token, Date.now() + EMPTY_SYNC_COOLDOWN_MS)
+        }
       }
       return result
     } catch (error) {
