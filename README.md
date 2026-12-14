@@ -1,3 +1,8 @@
+> [!NOTE]
+> **Patched Fork** of [`MuChen969/dsh-magpie`](https://github.com/MuChen969/dsh-magpie) maintained for the [`erkanguven/deepseek-harness-docker`](https://github.com/erkanguven/deepseek-harness-docker) ecosystem.
+>
+> **Fork patches:** Linux headless binary (`magpie-cli-linux-<arch>`), reverse-proxy 403 fix (`admittedRequests`), `fs.watch` auto model sync, deleted model cleanup (`mergeModels`) + proxy env pass-through (`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`), and sync stability fixes.
+
 <div align="center">
 
 # DSH-Magpie
