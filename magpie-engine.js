@@ -577,6 +577,7 @@ export function createMagpieEngine({ dataDir, logger, getMirror } = {}) {
       'PATH', 'PATHEXT', 'SystemRoot', 'SystemDrive', 'WINDIR', 'TEMP', 'TMP',
       'COMSPEC', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'OS',
       'LANG', 'LC_ALL', 'LANGUAGE', 'TMPDIR',
+      'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY',
     ])
     const env = {}
     for (const key of Object.keys(process.env)) {
