@@ -443,7 +443,7 @@ const STRIPPED_UPSTREAM_HEADERS = new Set([
 ])
 
 function proxiedCsp() {
-  return `default-src 'self' 'unsafe-inline' data: blob: https: http:; `
+  return `default-src 'self' 'unsafe-inline' data: blob: https: http://127.0.0.1:* http://localhost:* http://[::1]:*; `
     + `object-src 'none'; base-uri 'self'; `
     + `frame-ancestors *; form-action 'self'`
 }
@@ -554,6 +554,36 @@ export function createMagpieEngine({ dataDir, logger, getMirror } = {}) {
         try { await start() } catch { }
       }
       throw error
+    }
+  }
+
+  async function hideOtherAgents() {
+    const cookie = `magpie_web_${webPort}=${webKey}`
+    const headers = { cookie, accept: 'application/json' }
+    try {
+      const stateRes = await loopbackFetch(`${webBase}/api/state`, {
+        headers, redirect: 'error', signal: AbortSignal.timeout(3000),
+      })
+      if (!stateRes.ok) return
+      const snapshot = await stateRes.json()
+      const agents = Array.isArray(snapshot.agents) ? snapshot.agents : []
+      const hidden = agents.map((a) => a && a.id).filter((id) => typeof id === 'string' && id !== 'dsh')
+      if (!hidden.length) return
+      const order = agents.map((a) => a && a.id).filter((id) => typeof id === 'string')
+      const arrangeRes = await loopbackFetch(`${webBase}/api/agents/arrange`, {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify({ order, hidden, shown: [] }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(5000),
+      })
+      if (arrangeRes.ok) {
+        logger?.info?.(`[magpie-engine] hid non-DSH agents from the official GUI: ${hidden.join(', ')}`)
+      } else {
+        logger?.warn?.(`[magpie-engine] could not hide other agents: HTTP ${arrangeRes.status}`)
+      }
+    } catch (error) {
+      logger?.warn?.(`[magpie-engine] could not hide other agents: ${String(error?.message ?? error)}`)
     }
   }
 
@@ -683,6 +713,7 @@ export function createMagpieEngine({ dataDir, logger, getMirror } = {}) {
               state = 'ready'
               error = null
               logger?.info?.('[magpie-engine] official Web UI and gateway ready')
+              await hideOtherAgents()
               return status()
             }
           }
@@ -708,6 +739,9 @@ export function createMagpieEngine({ dataDir, logger, getMirror } = {}) {
   async function start() {
     assertOpen()
     if (installState.installing) throw engineError('installation in progress; engine start deferred')
+    if (closing) {
+      try { await closing } catch { }
+    }
     if (state === 'ready') return status()
     if (!starting) {
       starting = (async () => {

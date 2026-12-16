@@ -4,6 +4,38 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
 
+    // Reuse the official DSH UI primitives (token-styled Button) so toolbar
+    // controls match the host look; fall back to plain buttons when the host
+    // module is unavailable.
+    const UI = (() => {
+      try {
+        const primitives = require('@deepseek-ai/dsh-client-ui-primitives/client')
+        const Button = primitives && typeof primitives.Button === 'function' ? primitives.Button : null
+        const Tag = primitives && typeof primitives.Tag === 'function' ? primitives.Tag : null
+        return { Button, Tag }
+      } catch {
+        return { Button: null, Tag: null }
+      }
+    })()
+
+    // The official DSH settings-outline glyph (6-tooth gear + center circle),
+    // inlined from the ui-primitives icon source so the shape is identical to
+    // the account-menu Settings icon regardless of how the theme sprite renders.
+    function GearGlyph({ size = 16 } = {}) {
+      return h('svg', {
+        width: size, height: size, viewBox: '.5 .5 15 15', fill: 'none',
+        'aria-hidden': true, style: { display: 'block', flex: 'none' },
+      },
+        h('path', {
+          d: 'M8 9.75012C8.9665 9.75012 9.75 8.96662 9.75 8.00012C9.75 7.03362 8.9665 6.25012 8 6.25012C7.0335 6.25012 6.25 7.03362 6.25 8.00012C6.25 8.96662 7.0335 9.75012 8 9.75012Z',
+          stroke: 'currentColor',
+        }),
+        h('path', {
+          d: 'M13.0107 7.79377C12.9505 7.89401 12.9205 7.94413 12.9205 7.99951C12.9205 8.0549 12.9505 8.10502 13.0106 8.20528L13.9849 9.83006C14.045 9.93029 14.0751 9.9804 14.0751 10.0358C14.0751 10.0911 14.045 10.1413 13.9849 10.2415L13.0037 11.8777C12.9468 11.9726 12.9184 12.0201 12.8725 12.0461C12.8267 12.072 12.7713 12.072 12.6607 12.072H10.6704C10.5598 12.072 10.5045 12.072 10.4586 12.098C10.4128 12.1239 10.3843 12.1714 10.3274 12.2662L9.33825 13.9142C9.28133 14.009 9.25287 14.0564 9.20703 14.0823C9.16118 14.1083 9.10588 14.1083 8.99529 14.1083H7.00486C6.89426 14.1083 6.83896 14.1083 6.79312 14.0823C6.74727 14.0564 6.71881 14.009 6.6619 13.9142L5.67273 12.2662C5.61581 12.1714 5.58735 12.1239 5.54151 12.098C5.49566 12.072 5.44036 12.072 5.32977 12.072H3.33945C3.2288 12.072 3.17347 12.072 3.12761 12.0461C3.08176 12.0201 3.0533 11.9726 2.9964 11.8777L2.0152 10.2415C1.9551 10.1413 1.92505 10.0911 1.92505 10.0358C1.92505 9.9804 1.9551 9.93029 2.0152 9.83006L2.98951 8.20528C3.04963 8.10502 3.07969 8.0549 3.07969 7.99951C3.07968 7.94413 3.04961 7.89401 2.98946 7.79377L2.01529 6.17011C1.95514 6.06987 1.92507 6.01975 1.92507 5.96437C1.92506 5.90899 1.95512 5.85886 2.01524 5.7586L2.9964 4.1224C3.0533 4.0275 3.08176 3.98005 3.12761 3.95408C3.17347 3.92811 3.2288 3.92811 3.33945 3.92811H5.32977C5.44036 3.92811 5.49566 3.92811 5.54151 3.90216C5.58735 3.87621 5.61581 3.82879 5.67273 3.73397L6.6619 2.08599C6.71881 1.99116 6.74727 1.94375 6.79312 1.9178C6.83896 1.89185 6.89426 1.89185 7.00486 1.89185H8.99529C9.10588 1.89185 9.16118 1.89185 9.20703 1.9178C9.25287 1.94375 9.28133 1.99116 9.33825 2.08599L10.3274 3.73397C10.3843 3.82879 10.4128 3.87621 10.4586 3.90216C10.5045 3.92811 10.5598 3.92811 10.6704 3.92811H12.6607C12.7713 3.92811 12.8267 3.92811 12.8725 3.95408C12.9184 3.98005 12.9468 4.0275 13.0037 4.1224L13.9849 5.7586C14.045 5.85886 14.0751 5.90899 14.0751 5.96437C14.0751 6.01975 14.045 6.06987 13.9849 6.17011L13.0107 7.79377Z',
+          stroke: 'currentColor', 'stroke-miterlimit': 10,
+        }),
+      )
+    }
 
     const LOCALE_NS = 'dsh-magpie'
 
@@ -14,20 +46,23 @@ window.__ModuleLoader__.load({
       'error.startFailed': '启动引擎失败',
       'error.stopFailed': '停止引擎失败',
       'error.uninstallFailed': '卸载引擎失败',
+      'error.maintenance': '维护操作进行中，请稍后重试',
+      'error.shuttingDown': '插件正在关闭',
+      'error.reinstalling': '引擎正在重新安装，请稍后重试',
       'panel.title': '模型工作台',
       'panel.loadModels': '加载模型',
       'panel.loading': '加载中',
       'panel.loadModelsHint': '从内置 Magpie 引擎读取模型列表并同步到 DSH（引擎启动时已自动同步一次，可随时手动重新同步）',
-      'panel.details': '插件详情',
+      'panel.syncDone': '已同步 {fetched} 个模型（新增 {added}，更新 {updated}）',
+      'panel.syncFailed': '模型同步失败：{error}',
+      'panel.settings': '插件设置',
+      'panel.back': '引擎设置',
       'panel.checking': '正在检查安装状态。',
       'panel.starting': '正在启动官方 Magpie 界面。',
       'panel.startFailed': '无法启动 Magpie 界面，请查看上方错误信息或在插件页检查引擎状态。',
       'panel.needInstallTitle': 'Magpie 引擎尚未安装',
-      'panel.needInstallDesc': '请点击下方按钮前往插件详情页安装引擎。',
+      'panel.needInstallDesc': '请点击下方按钮前往「插件设置」页安装引擎。',
       'panel.needInstallAction': '安装引擎',
-      'panel.navUnavailable': '未找到插件导航服务。请点击左侧边栏的「插件」，在列表中选择 DSH-Magpie 打开详情页后安装引擎。',
-      'panel.syncDone': '已从内置引擎同步 {fetched} 个模型（新增 {added}，更新 {updated}）',
-      'panel.syncFailed': '加载模型失败：{error}',
 
       'status.failed': '状态获取失败',
       'status.installing': '引擎安装中',
@@ -38,13 +73,20 @@ window.__ModuleLoader__.load({
 
       'card.title': 'Magpie 引擎安装与配置',
       'card.notInstalled': '尚未安装内置 Magpie，请点击下方「安装引擎」按钮，程序将经过 SHA-256 校验。',
+      'card.notInstalledShort': '尚未安装 Magpie 引擎',
       'card.installed': 'Magpie 引擎已安装',
+      'card.statusTitle': '引擎状态',
       'card.running': '运行中',
       'card.idle': '已就绪',
+      'card.actionsTitle': '引擎操作',
+      'card.installHint': '从官方 GitHub 下载并校验 Magpie 引擎。',
+      'card.toggleEngine': '运行控制',
+      'card.toggleEngineHint': '启动或停止内置的 Magpie 引擎。',
       'card.mirrorLabel': 'GitHub 镜像',
       'card.mirrorActive': '已生效',
       'card.mirrorPlaceholder': '默认使用官方 GitHub 地址。示例：https://gh-proxy.com/',
       'card.mirrorHint': '填写镜像地址前缀，保存后生效。',
+      'card.mirrorSaveHint': '保留官方地址请留空。',
       'card.save': '保存',
       'card.install': '安装引擎',
       'card.installing': '正在安装',
@@ -89,20 +131,23 @@ window.__ModuleLoader__.load({
       'error.startFailed': 'Could not start the engine',
       'error.stopFailed': 'Could not stop the engine',
       'error.uninstallFailed': 'Could not uninstall the engine',
+      'error.maintenance': 'Maintenance in progress, please retry shortly',
+      'error.shuttingDown': 'Plugin is shutting down',
+      'error.reinstalling': 'Magpie engine is being reinstalled, please retry shortly',
       'panel.title': 'Model workbench',
       'panel.loadModels': 'Load models',
       'panel.loading': 'Loading',
       'panel.loadModelsHint': 'Read the model list from the built-in Magpie engine and sync it into DSH. The engine also syncs once on start; re-sync at any time.',
-      'panel.details': 'Bundle details',
+      'panel.syncDone': 'Synced {fetched} models ({added} added, {updated} updated)',
+      'panel.syncFailed': 'Model sync failed: {error}',
+      'panel.settings': 'Bundle settings',
+      'panel.back': 'Engine settings',
       'panel.checking': 'Checking installation status.',
       'panel.starting': 'Starting the official Magpie interface.',
       'panel.startFailed': 'The Magpie interface could not start. See the error above or check the engine status on the bundle page.',
       'panel.needInstallTitle': 'The Magpie engine is not installed',
-      'panel.needInstallDesc': 'Open the bundle details page to install the engine.',
+      'panel.needInstallDesc': 'Use the button below to open the Bundle settings page and install the engine.',
       'panel.needInstallAction': 'Install engine',
-      'panel.navUnavailable': 'Plugin navigation is unavailable. Open Plugins from the left sidebar, select DSH-Magpie, and install the engine from its details page.',
-      'panel.syncDone': 'Synced {fetched} models from the built-in engine ({added} added, {updated} updated)',
-      'panel.syncFailed': 'Model sync failed: {error}',
 
       'status.failed': 'Status unavailable',
       'status.installing': 'Installing engine',
@@ -113,13 +158,20 @@ window.__ModuleLoader__.load({
 
       'card.title': 'Magpie engine installation and settings',
       'card.notInstalled': 'The built-in Magpie is not installed yet. Use Install engine below; the download is verified against SHA-256.',
+      'card.notInstalledShort': 'Magpie engine is not installed',
       'card.installed': 'Magpie engine installed',
+      'card.statusTitle': 'Engine status',
       'card.running': 'Running',
       'card.idle': 'Ready',
+      'card.actionsTitle': 'Engine actions',
+      'card.installHint': 'Download and verify the Magpie engine from official GitHub.',
+      'card.toggleEngine': 'Run control',
+      'card.toggleEngineHint': 'Start or stop the built-in Magpie engine.',
       'card.mirrorLabel': 'GitHub mirror',
       'card.mirrorActive': 'Active',
       'card.mirrorPlaceholder': 'Official GitHub is used by default. Example: https://gh-proxy.com/',
       'card.mirrorHint': 'Enter a mirror URL prefix; it takes effect once saved.',
+      'card.mirrorSaveHint': 'Leave empty to keep the official address.',
       'card.save': 'Save',
       'card.install': 'Install engine',
       'card.installing': 'Installing',
@@ -158,13 +210,18 @@ window.__ModuleLoader__.load({
     }
 
     const PANEL_ID = 'magpie-workbench'
+    const SETTINGS_PANEL_ID = 'magpie-settings'
     const GUI_API = '/api/dsh-magpie/gui'
     const API_BASE = '/api/dsh-magpie'
-    const BUNDLE_NAME = 'dsh-magpie'
 
     let t = (key) => key
+    let layout = null
 
-    let navigateToBundle = null
+    function openPanel(id) {
+      try { layout?.selectPanel?.(id) } catch { }
+    }
+    function openSettingsPanel() { openPanel(SETTINGS_PANEL_ID) }
+    function openWorkbenchPanel() { openPanel(PANEL_ID) }
 
     const BRIDGE_CHANNEL = 'dsh-magpie:appearance'
     const appearance = { theme: null, locale: null }
@@ -224,9 +281,30 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // 服务端稳定的错误码 → locale key；未知 code / 无 code 时回退服务端原文。
+    const SERVER_ERROR_KEYS = {
+      maintenance: 'error.maintenance',
+      shuttingDown: 'error.shuttingDown',
+      reinstalling: 'error.reinstalling',
+    }
+    function errText(err) {
+      const code = err && typeof err === 'object' ? err.code : null
+      const key = code && SERVER_ERROR_KEYS[code]
+      if (key) return t(key)
+      return String(err?.message ?? err)
+    }
+    async function readApi(r) {
+      const data = await r.json()
+      if (data && data.ok === false && data.code && SERVER_ERROR_KEYS[data.code]) {
+        const err = new Error(t(SERVER_ERROR_KEYS[data.code]))
+        err.code = data.code
+        throw err
+      }
+      return data
+    }
     async function apiGet(path) {
       const r = await fetch(`${API_BASE}${path}`, { headers: { accept: 'application/json' } })
-      return r.json()
+      return readApi(r)
     }
     async function apiPost(path, body) {
       const r = await fetch(`${API_BASE}${path}`, {
@@ -234,7 +312,7 @@ window.__ModuleLoader__.load({
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify(body ?? {}),
       })
-      return r.json()
+      return readApi(r)
     }
 
     const statusState = { snapshot: null, failed: false, listeners: new Set() }
@@ -253,12 +331,14 @@ window.__ModuleLoader__.load({
       return () => { statusState.listeners.delete(fn) }
     }
 
-    async function refreshStatus() {
+    async function refreshStatus(isAlive = () => true) {
       try {
         const info = await apiGet('/install/status')
+        if (!isAlive()) return null
         publishStatus(info, !info || info.ok === false)
         return info
       } catch {
+        if (!isAlive()) return null
         publishStatus(null, true)
         return null
       }
@@ -299,9 +379,10 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = React.useState(() => sidebarStatus(statusState.snapshot, statusState.failed))
 
       React.useEffect(() => {
+        let alive = true
         const unsubscribe = subscribeStatus((info, failed) => setStatus(sidebarStatus(info, failed)))
-        void refreshStatus()
-        return unsubscribe
+        void refreshStatus(() => alive)
+        return () => { alive = false; unsubscribe() }
       }, [])
 
       return h('span', {
@@ -324,7 +405,6 @@ window.__ModuleLoader__.load({
     function WorkbenchPanel() {
       const [url, setUrl] = React.useState(null)
       const [error, setError] = React.useState(null)
-      const [navHint, setNavHint] = React.useState(null)
       const [state, setState] = React.useState('checking')
       const [modelsSync, setModelsSync] = React.useState(null)
       const modelsToastTimer = React.useRef(null)
@@ -336,6 +416,7 @@ window.__ModuleLoader__.load({
         if (modelsToastTimer.current) clearTimeout(modelsToastTimer.current)
         modelsToastTimer.current = setTimeout(() => setModelsSync(null), result.error ? 6000 : 3500)
       }
+
       React.useEffect(() => () => {
         if (modelsToastTimer.current) clearTimeout(modelsToastTimer.current)
         if (detachRef.current) detachRef.current()
@@ -353,16 +434,13 @@ window.__ModuleLoader__.load({
             error: null,
           })
         } catch (err) {
-          notifyModels({ busy: false, result: null, error: t('panel.syncFailed', { error: err?.message ?? err }) })
+          notifyModels({ busy: false, result: null, error: t('panel.syncFailed', { error: errText(err) }) })
         }
       }
 
       function openInstallPage() {
-        if (typeof navigateToBundle === 'function' && navigateToBundle(BUNDLE_NAME)) {
-          setNavHint(null)
-          return
-        }
-        setNavHint(t('panel.navUnavailable'))
+        // 设置是独立的 main 面板，通过 layout 导航过去。
+        openSettingsPanel()
       }
 
       React.useEffect(() => {
@@ -378,20 +456,20 @@ window.__ModuleLoader__.load({
           setState('starting')
           publishTransient('starting')
           return fetch(GUI_API, { headers: { accept: 'application/json' } })
-            .then((r) => r.json())
+            .then(readApi)
             .then((data) => {
               if (!alive) return
               if (data.ok && data.url) {
                 setUrl(data.url)
                 setError(null)
                 setState('ready')
-                void refreshStatus()
+                void refreshStatus(() => alive)
               } else {
-                throw new Error(data.error ?? t('panel.startFailed'))
+                throw new Error(data.error || t('panel.startFailed'))
               }
             })
         }).catch((err) => {
-          if (alive) setError(String(err?.message ?? err))
+          if (alive) setError(errText(err))
         })
         return () => { alive = false }
       }, [])
@@ -410,10 +488,19 @@ window.__ModuleLoader__.load({
           }, modelsSync?.busy
             ? h('span', {}, h(Spinner, { small: true }), t('panel.loading'))
             : t('panel.loadModels')),
-          h('button', {
-            className: btnClass('ghost', 'sm'),
-            onClick: openInstallPage,
-          }, t('panel.details')),
+          UI.Button
+            ? h(UI.Button, {
+                variant: 'toolbar',
+                size: 'sm',
+                icon: h(GearGlyph, { size: 16 }),
+                onClick: openSettingsPanel,
+                'aria-label': t('panel.settings'),
+              }, t('panel.settings'))
+            : h('button', {
+                className: btnClass('ghost', 'sm'),
+                onClick: openSettingsPanel,
+              }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } },
+                h(GearGlyph, { size: 14 }), t('panel.settings'))),
         ),
         modelsSync && !modelsSync.busy
           ? h('div', {
@@ -423,15 +510,9 @@ window.__ModuleLoader__.load({
             }, modelsSync.error || modelsSync.result)
           : null,
         error ? h('div', { className: 'dsh-magpie-notice dsh-magpie-notice--banner', 'data-tone': 'error', role: 'alert' }, error) : null,
-        navHint
-          ? h('div', {
-              role: 'status',
-              className: 'dsh-magpie-notice dsh-magpie-notice--banner',
-              'data-tone': 'info',
-            }, navHint)
-          : null,
         url
           ? h('iframe', {
+              style: { flex: 1, width: '100%', border: 0, background: 'var(--dsw-alias-bg-base)' },
               ref: (node) => {
                 if (detachRef.current) detachRef.current()
                 detachRef.current = null
@@ -446,7 +527,6 @@ window.__ModuleLoader__.load({
               src: url,
               title: t('panel.title'),
               sandbox: 'allow-same-origin allow-scripts allow-forms allow-modals allow-downloads',
-              style: { flex: 1, width: '100%', border: 0, background: 'var(--dsw-alias-bg-base)' },
               allow: 'clipboard-read; clipboard-write; fullscreen',
             })
           : state === 'need-install'
@@ -465,6 +545,32 @@ window.__ModuleLoader__.load({
               : error
                 ? h('div', { className: 'dsh-magpie-center' }, t('panel.startFailed'))
                 : h('div', { className: 'dsh-magpie-center' }, t('panel.starting')),
+      )
+    }
+
+    // Standalone settings page: its own main panel, selected by the
+    // "magpie-settings" sidebar entry. Not folded into the workbench view.
+    function SettingsPanel() {
+      return h(
+        'div',
+        { className: 'dsh-magpie-workbench' },
+        h(Styles),
+        h('div', { className: 'dsh-magpie-toolbar' },
+          UI.Button
+            ? h(UI.Button, {
+                variant: 'toolbar',
+                size: 'sm',
+                icon: h(GearGlyph, { size: 16 }),
+                onClick: openWorkbenchPanel,
+                'aria-label': t('panel.back'),
+              }, t('panel.back'))
+            : h('button', {
+                className: btnClass('ghost', 'sm'),
+                onClick: openWorkbenchPanel,
+              }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } },
+                h(GearGlyph, { size: 14 }), t('panel.back'))),
+        ),
+        h('div', { className: 'dsh-magpie-view' }, h(InstallCard)),
       )
     }
 
@@ -549,9 +655,15 @@ window.__ModuleLoader__.load({
 .dsh-magpie-notice.dsh-magpie-notice--banner{border-radius:0;border-width:0 0 .5px}
 
 /* ---- Section / 布局 ---- */
-.dsh-magpie-workbench{display:flex;flex-direction:column;height:100%;width:100%;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}
+.dsh-magpie-workbench{display:flex;flex-direction:column;height:100%;width:100%;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);animation:dsh-magpie-panel-in .2s cubic-bezier(.22,.61,.36,1) both}
+/* 面板切换（工作台 ↔ 插件设置）是宿主卸载/挂载独立 main 面板，用柔和的
+   淡入+轻微上移承接挂载瞬间，避免 iframe 重新出现时的生硬撕裂感。 */
+@keyframes dsh-magpie-panel-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.dsh-magpie-workbench{animation:none}}
 /* 面板工具栏：位于 iframe 上方，右对齐；复用官方 token 与细分隔线 */
 .dsh-magpie-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none;min-height:36px;padding:4px 10px;border-bottom:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1)}
+/* 设置视图：在工作台内展开安装/配置卡片；跟随宿主背景与滚动 */
+.dsh-magpie-view{flex:1;min-height:0;overflow-y:auto;padding:16px 20px;background:var(--dsw-alias-bg-base)}
 .dsh-magpie-section{display:flex;flex-direction:column;gap:14px;color:var(--dsw-alias-label-primary)}
 .dsh-magpie-section__title{font-size:14px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary)}
 .dsh-magpie-section__desc{font-size:13px;line-height:18px;color:var(--dsw-alias-label-secondary)}
@@ -560,6 +672,37 @@ window.__ModuleLoader__.load({
 .dsh-magpie-list{margin:6px 0 0;padding-left:18px;color:var(--dsw-alias-label-secondary)}
 .dsh-magpie-divider{height:.5px;background:var(--dsw-alias-border-l2);margin:2px 0}
 .dsh-magpie-muted{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
+
+/* ---- 原生设置页布局：对齐官方 GeneralSection / settings-form / WebSearchCard ---- */
+/* 页面容器：居中、960px 上限、官方 page inset */
+.nset-page{--nset-inset:clamp(24px,4vw,48px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;width:100%;height:100%;padding:0 var(--nset-inset) 48px;overflow-y:auto;color:var(--dsw-alias-label-primary)}
+.nset-page>*{flex:none;width:100%;max-width:960px}
+/* 区块：官方 section 节奏 28px / 段间 32px */
+.nset-section{display:flex;flex-direction:column;gap:28px;width:100%;min-width:0;padding:8px 0}
+.nset-section+.nset-section{margin-top:32px}
+.nset-title{margin:0 0 -4px;font-size:18px;line-height:28px;font-weight:500;color:var(--dsw-alias-label-primary)}
+.nset-desc{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
+.nset-group{display:flex;flex-direction:column;gap:10px;min-width:0}
+.nset-group-title{margin:0;font-size:13px;line-height:22px;font-weight:500;color:var(--dsw-alias-label-primary)}
+/* 设置卡片：官方 settings-card 材质，radius-xl，内行 16px 节奏 + hairline 分隔 */
+.nset-card{min-width:0;padding:0 16px;border:.5px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l4));border-radius:var(--dsw-radius-xl,20px);background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-2))}
+.nset-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0}
+.nset-row+.nset-row{border-top:.5px solid var(--dsw-alias-border-l2)}
+.nset-row--stack{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px}
+.nset-row-text{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.nset-row-title{font-size:14px;line-height:22px;font-weight:400;color:var(--dsw-alias-label-primary)}
+.nset-row-desc{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+/* 字段：官方 settings-form fields 规范 */
+.nset-field{display:flex;flex-direction:column;gap:6px}
+.nset-head{display:flex;align-items:center;gap:8px}
+.nset-label{flex:1;min-width:0;font-size:13px;font-weight:500;line-height:1.5;color:var(--dsw-alias-label-primary)}
+.nset-input{box-sizing:border-box;width:100%;height:34px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-3);font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);outline:none}
+.nset-input::placeholder{color:var(--dsw-alias-label-tertiary)}
+.nset-input:focus-visible{border-color:var(--dsw-alias-state-business-primary)}
+.nset-input:disabled{color:var(--dsw-alias-label-tertiary)}
+.nset-hint{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}
+@media(pointer:coarse){.nset-input{font-size:16px}}
+@media(max-width:767px){.nset-page{--nset-inset:20px}}
 
 /* ---- Spinner：对齐官方 Spinner primitive ---- */
 .dsh-magpie-spinner{display:inline-block;position:relative;flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2);animation:dsh-magpie-spin .8s linear infinite}
@@ -628,6 +771,8 @@ window.__ModuleLoader__.load({
     function UninstallEngineDialog({ onCancel, onConfirm, busy }) {
       const cancelRef = React.useRef(null)
       const panelRef = React.useRef(null)
+      const onCancelRef = React.useRef(onCancel)
+      onCancelRef.current = onCancel
 
       React.useEffect(() => {
         const previouslyFocused = document.activeElement
@@ -637,19 +782,24 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => {
         const onKey = (event) => {
-          if (event.key === 'Escape' && !busy) { event.preventDefault(); onCancel(); return }
+          if (event.key === 'Escape' && !busy) { event.preventDefault(); onCancelRef.current(); return }
           if (event.key === 'Tab') {
             const items = panelRef.current?.querySelectorAll('button:not(:disabled)')
             if (!items || items.length === 0) { event.preventDefault(); panelRef.current?.focus(); return }
             const first = items[0]
             const last = items[items.length - 1]
-            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
-            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+            const active = document.activeElement
+            // 边界环绕，外加焦点落在按钮集合之外（对话框外/body）时拉回对话框。
+            if (event.shiftKey && (active === first || !panelRef.current?.contains(active))) {
+              event.preventDefault(); last.focus()
+            } else if (!event.shiftKey && (active === last || !panelRef.current?.contains(active))) {
+              event.preventDefault(); first.focus()
+            }
           }
         }
         window.addEventListener('keydown', onKey, true)
         return () => window.removeEventListener('keydown', onKey, true)
-      }, [busy, onCancel])
+      }, [busy])
 
       return h('div', {
         className: 'dsh-magpie-modal-root',
@@ -739,8 +889,16 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState('')
       const [toast, setToast] = React.useState(null)
       const toastTimer = React.useRef(null)
+      const aliveRef = React.useRef(true)
+      const refreshSeq = React.useRef(0)
+
+      React.useEffect(() => {
+        aliveRef.current = true
+        return () => { aliveRef.current = false }
+      }, [])
 
       function notify(kind, text) {
+        if (!aliveRef.current) return
         setToast({ kind, text })
         if (toastTimer.current) clearTimeout(toastTimer.current)
         toastTimer.current = setTimeout(() => setToast(null), kind === 'error' ? 6000 : 3500)
@@ -749,7 +907,9 @@ window.__ModuleLoader__.load({
 
       function refresh(options = {}) {
         const { silent = false } = options
+        const seq = ++refreshSeq.current
         return apiGet('/install/status').then((data) => {
+          if (!aliveRef.current || seq !== refreshSeq.current) return null
           if (!data.ok) throw new Error(data.error || t('error.statusFailed'))
           setInfo(data)
           publishStatus(data, false)
@@ -757,7 +917,9 @@ window.__ModuleLoader__.load({
           if (!silent) notify('info', t('card.refreshDone'))
           return data
         }).catch((err) => {
-          if (!silent) notify('error', t('card.refreshFailed', { error: err?.message ?? err }))
+          if (aliveRef.current && seq === refreshSeq.current && !silent) {
+            notify('error', t('card.refreshFailed', { error: errText(err) }))
+          }
           return null
         })
       }
@@ -770,7 +932,7 @@ window.__ModuleLoader__.load({
             setInfo(data)
             setMirror(data.settings?.mirror || '')
           } else notify('error', data.error || t('error.statusFailed'))
-        }).catch((err) => { if (alive) notify('error', String(err?.message ?? err)) })
+        }).catch((err) => { if (alive) notify('error', errText(err)) })
         return () => { alive = false }
       }, [])
 
@@ -796,10 +958,10 @@ window.__ModuleLoader__.load({
             const data = await apiPost('/install', {})
             if (!data.ok) throw new Error(data.error || t('error.installRequestFailed'))
             await refresh({ silent: true })
-            await refreshStatus()
+            await refreshStatus(() => aliveRef.current)
             notify('success', t('card.installSubmitted'))
           } catch (err) {
-            notify('error', t('card.installFailed', { error: err?.message ?? err }))
+            notify('error', t('card.installFailed', { error: errText(err) }))
           }
         })
       }
@@ -812,7 +974,7 @@ window.__ModuleLoader__.load({
             await refresh({ silent: true })
             notify('success', mirror ? t('card.mirrorSaved') : t('card.mirrorCleared'))
           } catch (err) {
-            notify('error', t('card.mirrorSaveFailed', { error: err?.message ?? err }))
+            notify('error', t('card.mirrorSaveFailed', { error: errText(err) }))
           }
         })
       }
@@ -829,8 +991,8 @@ window.__ModuleLoader__.load({
             await refresh({ silent: true })
             notify('success', stopping ? t('card.stopped') : t('card.started'))
           } catch (err) {
-            await refreshStatus()
-            notify('error', (stopping ? t('card.stopFailed', { error: err?.message ?? err }) : t('card.startFailed', { error: err?.message ?? err })))
+            await refreshStatus(() => aliveRef.current)
+            notify('error', (stopping ? t('card.stopFailed', { error: errText(err) }) : t('card.startFailed', { error: errText(err) })))
           }
         })
       }
@@ -840,23 +1002,28 @@ window.__ModuleLoader__.load({
       }
 
       async function doUninstallEngine() {
-        setConfirmUninstall(false)
+        // 保持对话框挂载直到操作结算，使 busy 态的 Spinner/disabled/Escape 守卫真正生效。
         await withAction('uninstall-engine', async () => {
           notify('info', t('card.uninstalling'))
           try {
             const data = await apiPost('/uninstall-engine', {})
             if (!data.ok) throw new Error(data.error || t('error.uninstallFailed'))
             await refresh({ silent: true })
-            await refreshStatus()
+            await refreshStatus(() => aliveRef.current)
             notify('success', t('card.uninstalled'))
           } catch (err) {
-            notify('error', t('card.uninstallFailed', { error: err?.message ?? err }))
+            notify('error', t('card.uninstallFailed', { error: errText(err) }))
+          } finally {
+            setConfirmUninstall(false)
           }
         })
       }
 
       const btnContent = (key, text) => busy === key ? h('span', {}, h(Spinner, { small: true }), text) : text
       const dim = (key) => (busy && busy !== key ? { opacity: 0.4 } : undefined)
+      const statusTag = (tone, text) => UI.Tag
+        ? h(UI.Tag, { tone }, text)
+        : h('span', { className: 'dsh-magpie-tag', 'data-tone': tone }, text)
 
       const installed = Boolean(info?.installed)
       const installing = Boolean(info?.install?.installing)
@@ -864,77 +1031,130 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { className: 'dsh-magpie-section' },
+        { className: 'nset-page' },
         h(Styles),
-        h('div', { className: 'dsh-magpie-section__title' }, t('card.title')),
 
-        installed
-          ? h(InstalledStatus, { info })
-          : h('div', { className: 'dsh-magpie-section__desc' },
-              t('card.notInstalled')),
-
-        info?.detection?.hasDuplicate
-          ? h('div', { className: 'dsh-magpie-notice', 'data-tone': 'warning' },
-              h('div', {}, t('card.duplicateTitle')),
-              h('ul', { className: 'dsh-magpie-list' },
-                info.detection.duplicates.map((d, i) =>
-                  h('li', { key: i }, `${d.name}${d.detail ? ` — ${d.detail}` : ''}${d.path ? ` (${d.path})` : ''}`)
-                )
-              )
-            )
-          : null,
-
-        info?.install?.error
-          ? h('div', { className: 'dsh-magpie-notice', 'data-tone': 'error' }, t('card.lastInstallFailed', { error: info.install.error }))
-          : null,
-        installing
-          ? h(DownloadProgress, { progress })
-          : null,
-
-        h('div', { className: 'dsh-magpie-field' },
-          h('div', { className: 'dsh-magpie-row' },
-            h('span', { className: 'dsh-magpie-field__label' }, t('card.mirrorLabel')),
-            (info?.settings?.mirror)
-              ? h('span', { className: 'dsh-magpie-tag', 'data-tone': 'success' }, t('card.mirrorActive'))
-              : null,
-          ),
-          h('div', { className: 'dsh-magpie-row' },
-            h('input', {
-              type: 'text',
-              className: 'dsh-magpie-field__input',
-              style: { flex: '1 1 320px', minWidth: '220px', width: 'auto' },
-              value: mirror,
-              placeholder: t('card.mirrorPlaceholder'),
-              onChange: (e) => setMirror(e.target.value),
-              onKeyDown: (e) => { if (e.key === 'Enter' && !busy) void onSave() },
-            }),
-            h('button', {
-              className: btnClass('outline', 'md'),
-              style: dim('save'), disabled: Boolean(busy), onClick: onSave,
-            }, btnContent('save', t('card.save'))),
-          ),
-          h('div', { className: 'dsh-magpie-field__hint' }, t('card.mirrorHint')),
+        h('div', { className: 'nset-section' },
+          h('h2', { className: 'nset-title' }, t('card.title')),
         ),
 
-        h('div', { className: 'dsh-magpie-row' },
-          h('button', {
-            className: btnClass('primary', 'md'),
-            style: dim('install'), disabled: Boolean(busy) || installing || installed, onClick: onInstall,
-            title: installed ? t('card.installDisabled') : undefined,
-          }, btnContent('install', installing ? t('card.installing') : t('card.install'))),
-          h('button', {
-            className: btnClass('outline', 'md'),
-            style: dim('engine'), disabled: Boolean(busy) || !installed, onClick: onToggleEngine,
-          }, btnContent('engine', info?.engineState === 'ready' ? t('card.stop') : t('card.start'))),
-          h('button', {
-            className: btnClass('outline', 'md', 'danger'),
-            style: dim('uninstall-engine'), disabled: Boolean(busy) || !installed,
-            'aria-label': t('card.uninstall'), onClick: onUninstallEngine,
-            title: t('card.uninstallHint'),
-          }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } },
-            h(TrashIcon, { size: 14 }),
-            btnContent('uninstall-engine', t('card.uninstall')),
-          )),
+        // 引擎状态分组
+        h('div', { className: 'nset-section' },
+          h('div', { className: 'nset-group' },
+            h('h3', { className: 'nset-group-title' }, t('card.statusTitle')),
+            h('div', { className: 'nset-card' },
+              h('div', { className: 'nset-row' },
+                h('div', { className: 'nset-row-text' },
+                  h('span', { className: 'nset-row-title' },
+                    installed ? t('card.installed') : t('card.notInstalledShort')),
+                  h('span', { className: 'nset-row-desc' },
+                    installed ? (info?.binaryName || 'magpie') : t('card.notInstalled')),
+                ),
+                installed
+                  ? statusTag('success', t('status.ready'))
+                  : statusTag('neutral', t('status.stopped')),
+              ),
+              info?.detection?.hasDuplicate
+                ? h('div', { className: 'nset-row nset-row--stack' },
+                    h('div', { className: 'dsh-magpie-notice', 'data-tone': 'warning' },
+                      h('div', {}, t('card.duplicateTitle')),
+                      h('ul', { className: 'dsh-magpie-list' },
+                        info.detection.duplicates.map((d, i) =>
+                          h('li', { key: i }, `${d.name}${d.detail ? ` — ${d.detail}` : ''}${d.path ? ` (${d.path})` : ''}`)
+                        )
+                      )
+                    )
+                  )
+                : null,
+              info?.install?.error
+                ? h('div', { className: 'nset-row nset-row--stack' },
+                    h('div', { className: 'dsh-magpie-notice', 'data-tone': 'error' }, t('card.lastInstallFailed', { error: info.install.error }))
+                  )
+                : null,
+              installing
+                ? h('div', { className: 'nset-row nset-row--stack' }, h(DownloadProgress, { progress }))
+                : null,
+            ),
+          ),
+        ),
+
+        // GitHub 镜像分组
+        h('div', { className: 'nset-section' },
+          h('div', { className: 'nset-group' },
+            h('h3', { className: 'nset-group-title' }, t('card.mirrorLabel')),
+            h('div', { className: 'nset-card' },
+              h('div', { className: 'nset-row nset-row--stack' },
+                h('div', { className: 'nset-head' },
+                  h('label', { className: 'nset-label' }, t('card.mirrorLabel')),
+                  (info?.settings?.mirror)
+                    ? statusTag('success', t('card.mirrorActive'))
+                    : null,
+                ),
+                h('input', {
+                  type: 'text',
+                  className: 'nset-input',
+                  value: mirror,
+                  placeholder: t('card.mirrorPlaceholder'),
+                  onChange: (e) => setMirror(e.target.value),
+                  onKeyDown: (e) => { if (e.key === 'Enter' && !busy) void onSave() },
+                }),
+                h('p', { className: 'nset-hint' }, t('card.mirrorHint')),
+              ),
+              h('div', { className: 'nset-row' },
+                h('div', { className: 'nset-row-text' },
+                  h('span', { className: 'nset-row-desc' }, t('card.mirrorSaveHint')),
+                ),
+                h('button', {
+                  className: btnClass('outline', 'md'),
+                  style: dim('save'), disabled: Boolean(busy), onClick: onSave,
+                }, btnContent('save', t('card.save'))),
+              ),
+            ),
+          ),
+        ),
+
+        // 引擎操作分组
+        h('div', { className: 'nset-section' },
+          h('div', { className: 'nset-group' },
+            h('h3', { className: 'nset-group-title' }, t('card.actionsTitle')),
+            h('div', { className: 'nset-card' },
+              h('div', { className: 'nset-row' },
+                h('div', { className: 'nset-row-text' },
+                  h('span', { className: 'nset-row-title' }, t('card.install')),
+                  h('span', { className: 'nset-row-desc' }, t('card.installHint')),
+                ),
+                h('button', {
+                  className: btnClass('primary', 'md'),
+                  style: dim('install'), disabled: Boolean(busy) || installing || installed, onClick: onInstall,
+                  title: installed ? t('card.installDisabled') : undefined,
+                }, btnContent('install', installing ? t('card.installing') : t('card.install'))),
+              ),
+              h('div', { className: 'nset-row' },
+                h('div', { className: 'nset-row-text' },
+                  h('span', { className: 'nset-row-title' }, t('card.toggleEngine')),
+                  h('span', { className: 'nset-row-desc' }, t('card.toggleEngineHint')),
+                ),
+                h('button', {
+                  className: btnClass('outline', 'md'),
+                  style: dim('engine'), disabled: Boolean(busy) || !installed, onClick: onToggleEngine,
+                }, btnContent('engine', info?.engineState === 'ready' ? t('card.stop') : t('card.start'))),
+              ),
+              h('div', { className: 'nset-row' },
+                h('div', { className: 'nset-row-text' },
+                  h('span', { className: 'nset-row-title' }, t('card.uninstall')),
+                  h('span', { className: 'nset-row-desc' }, t('card.uninstallHint')),
+                ),
+                h('button', {
+                  className: btnClass('outline', 'md', 'danger'),
+                  style: dim('uninstall-engine'), disabled: Boolean(busy) || !installed,
+                  'aria-label': t('card.uninstall'), onClick: onUninstallEngine,
+                }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } },
+                  h(TrashIcon, { size: 14 }),
+                  btnContent('uninstall-engine', t('card.uninstall')),
+                )),
+              ),
+            ),
+          ),
         ),
 
         toast
@@ -955,8 +1175,9 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'theme'],
+      inject: ['slots', 'locale', 'theme', 'layout'],
       apply(ctx) {
+        layout = ctx.layout || null
         ctx.effect(() => ctx.locale.register(LOCALE_NS, { zh, en }), 'dsh-magpie: dictionaries')
         t = ctx.locale.bind(LOCALE_NS)
 
@@ -978,19 +1199,6 @@ window.__ModuleLoader__.load({
           return () => window.removeEventListener('message', onMessage)
         }, 'dsh-magpie: iframe appearance handshake')
 
-        const readNavigation = () => {
-          try {
-            return ctx.get('pluginNavigation') ?? null
-          } catch {
-            return null
-          }
-        }
-        navigateToBundle = (name) => {
-          const navigation = readNavigation()
-          if (!navigation || typeof navigation.openBundle !== 'function') return false
-          navigation.openBundle(name)
-          return true
-        }
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register(
             { name: 'sidebar.panellist', id: PANEL_ID, order: 8, label: () => t('panel.title') },
@@ -1003,10 +1211,13 @@ window.__ModuleLoader__.load({
             WorkbenchPanel,
           ),
         )
-        ctx.slots.inject('plugins.bundle.config', () =>
+        // Engine settings is an independent main panel but has no sidebar
+        // entry; it is reached only via the workbench toolbar gear, which
+        // calls layout.selectPanel(SETTINGS_PANEL_ID).
+        ctx.slots.inject('main', () =>
           ctx.slots.register(
-            { name: 'plugins.bundle.config', key: 'dsh-magpie' },
-            InstallCard,
+            { name: 'main', key: SETTINGS_PANEL_ID },
+            SettingsPanel,
           ),
         )
       },
