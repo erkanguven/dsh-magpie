@@ -405,6 +405,7 @@ export async function detectExistingMagpie({ dataDir, selfPackageName = 'dsh-mag
           const lower = name.toLowerCase()
           if (!lower.includes('magpie')) continue
           if (name === selfPackageName || lower === selfPackageName.toLowerCase()) continue
+          if (lower === 'dsh-web-search-magpie' || lower.endsWith('/dsh-web-search-magpie')) continue
           const pkgFile = path.join(nodeModules, name, 'package.json')
           let description = ''
           try {
